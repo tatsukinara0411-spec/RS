@@ -89,6 +89,16 @@ async def process_tab(ws, key, budget, stop_flag):
     rows = values[1:]
     def cell(r, i):
         return r[i] if len(r) > i else ""
+    # 週次収集でGoogle照合済みの行（住所が〒で始まる＝Googleの住所）は問い合わせずに印だけ付ける（2026-11-04 W44用）
+    pre = []
+    for n, r in enumerate(rows):
+        if not cell(r, mi).strip() and cell(r, ai).startswith("〒"):
+            pre.append(gspread.Cell(n + 2, mi + 1, "代表番号" if cell(r, pi).strip() else "該当なし"))
+            r += [""] * (mi + 1 - len(r))
+            r[mi] = "済"
+    if pre:
+        ws.update_cells(pre, value_input_option="USER_ENTERED")
+        logger.info(f"[{ws.title}] 週次収集で照合済みの {len(pre)}件 に印を付けました")
     todo = [(n + 2, r) for n, r in enumerate(rows) if not cell(r, mi).strip()]
     logger.info(f"[{ws.title}] 未照合 {len(todo)}件 / 全{len(rows)}件")
 
