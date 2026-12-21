@@ -92,6 +92,14 @@ async def run_scrape(dry_run: bool = False):
                 logger.info(f"[{site}] 取得: {len(result)}件")
                 all_leads.extend(result)
 
+        # 0件・アクセス拒否のサイトは、理由の手がかりを実行ページの「Annotations」にも出す
+        for scraper, result in zip(scrapers, results):
+            count = 0 if isinstance(result, Exception) else len(result)
+            if count == 0 or scraper.refused_count():
+                report = scraper.access_report()
+                logger.warning(f"[{scraper.site_name}] 要確認: 取得 {count}件 / {report}")
+                print(f"::warning title={scraper.site_name} 取得{count}件::{report}")
+
         # 重複除外(詳細補完の無駄打ちを防ぐため先に実施)
         unique_leads = deduplicate(all_leads)
         logger.info(f"重複除外後: {len(unique_leads)}件 (元: {len(all_leads)}件)")

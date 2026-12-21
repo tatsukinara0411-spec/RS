@@ -23,6 +23,9 @@ class BaseScraper(ABC):
     def __init__(self, semaphore: asyncio.Semaphore):
         self.semaphore = semaphore
         self.per_industry = TARGET_COUNT // len(INDUSTRIES)
+        # 0件のときに理由が分かるよう、サイトの応答を記録する（番号→回数）
+        self.status_counts: dict[int, int] = {}
+        self.last_title: str = ""
 
     @abstractmethod
     async def scrape_industry(self, context: BrowserContext, industry: str) -> list[Lead]:
@@ -56,5 +59,22 @@ class BaseScraper(ABC):
 
     async def safe_goto(self, page: Page, url: str, timeout: int = 30000):
         async with self.semaphore:
-            await page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+            response = await page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+            status = response.status if response else 0
+            self.status_counts[status] = self.status_counts.get(status, 0) + 1
+            try:
+                self.last_title = (await page.title())[:80]
+            except Exception:
+                self.last_title = ""
+            if status >= 400:
+                logger.warning(f"[{self.site_name}] サイトの応答が {status} でした: {url}")
             await polite_delay()
+
+    def access_report(self) -> str:
+        """サイトの応答のまとめ（例: 応答 200:3回, 403:2回 / 最後に開いたページ「403 Forbidden」）"""
+        counts = ", ".join(f"{k or '応答なし'}:{v}回" for k, v in sorted(self.status_counts.items())) or "記録なし"
+        return f"応答 {counts} / 最後に開いたページ「{self.last_title}」"
+
+    def refused_count(self) -> int:
+        """アクセス拒否(403)・回数制限(429)の回数"""
+        return self.status_counts.get(403, 0) + self.status_counts.get(429, 0)
