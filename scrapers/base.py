@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 import asyncio
 import logging
+import os
 from typing import Optional
 
 from playwright.async_api import Page, Browser, BrowserContext
@@ -12,7 +13,8 @@ from utils.industry import classify_industry
 logger = logging.getLogger(__name__)
 
 INDUSTRIES = ["警備", "運輸", "外食", "販売", "介護", "建設"]
-TARGET_COUNT = 700
+# 1サイトあたり1回の収集上限。SCRAPE_TARGET_COUNT で変えられる
+TARGET_COUNT = int(os.environ.get("SCRAPE_TARGET_COUNT") or 1800)
 
 
 class BaseScraper(ABC):
