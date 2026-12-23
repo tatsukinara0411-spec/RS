@@ -15,4 +15,4 @@ jobs:
       - run: pip install playwright
       - run: playwright install chromium --with-deps
       - name: 診断v2実行
-        run: python tools/diagnose_engage_paging.py
+        run: python tools/diagnose_scrapers2.py
